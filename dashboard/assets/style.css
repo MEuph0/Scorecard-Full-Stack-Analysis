@@ -1,0 +1,43 @@
+/* Dash serves every file in assets/ automatically. */
+:root { color-scheme: light; --ink: #191919; --muted: #666; --line: #e7e7e7; --accent: #257de0; }
+/* Dash components read these variables, so this recolours tabs and dropdowns. */
+:root { --Dash-Fill-Interactive-Strong: #257de0 !important; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #f9f9f9; color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1240px; margin: auto; padding: 24px max(16px, 3vw) 64px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin-bottom: 12px; }
+h1 { font-size: 30px; line-height: 1.15; letter-spacing: -.01em; margin: 0; }
+header p, .sub { color: var(--muted); margin: 0; font-size: 14px; }
+h2 { font-size: 19px; line-height: 1.3; margin: 0 0 2px; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 18px 0; }
+.filters.inline { max-width: 640px; margin: 14px 0 4px; }
+.field label { display: block; font-size: 14px; margin-bottom: 4px; }
+.field.wide { margin: 14px 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.kpis > div { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
+  display: flex; flex-direction: column; }
+.kpis span { font-size: 14px; color: var(--muted); }
+.kpis strong { font-size: 27px; line-height: 1.25; font-weight: 600; margin-top: auto; }
+.kpis small { color: var(--muted); font-size: 13px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr)); gap: 16px; align-items: start; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+#p-compare .card, #p-explore .card { margin-top: 18px; }
+h3 { font-size: 14px; font-weight: 600; margin: 0 0 2px; }
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 18px 24px; margin-top: 14px; }
+.scroll > .wide { min-width: 500px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; margin-top: 8px; }
+th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 600; }
+button#download-btn { font: inherit; min-height: 44px; padding: 0 16px; margin: 12px 0; cursor: pointer;
+  background: #fff; color: var(--ink); border: 1px solid #c2c2c2; border-radius: 8px; }
+button#download-btn:hover { border-color: var(--accent); }
+summary { cursor: pointer; padding: 10px 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.grid > *, .field .dash-dropdown, #compare-table { max-width: 100%; }
+/* The "3 selected" badge sits on top of long school names, so hide it. */
+.dash-dropdown-value-count { display: none; }

@@ -341,3 +341,82 @@ one of them. It's now two tables.
 **Fast no-op reruns (D-018).** The SHA-256 check now happens before
 cleaning, so a scheduled run on an unchanged release takes about 1 second
 instead of about 80.
+
+---
+
+## 9. Charts, report and app (Dec 21, 2026)
+
+**One set of charts, two readers (D-020).** `dashboard/charts.py` holds plain
+functions: a DataFrame goes in, a Plotly figure comes out. The report and the
+Dash app both call them, so a chart is written once and can't drift. A figure is
+also just JSON, so a later website can draw the same one in JavaScript.
+
+**One shared number, one vote (D-021).** Earnings and debt are published per
+6-digit federal aid ID (OPEID6), not per campus, as the
+[official documentation](https://collegescorecard.ed.gov/files/InstitutionDataDocumentation.pdf)
+explains. Among bachelor's colleges, 56 groups of campuses share one earnings
+number; Penn State's appears 21 times. `one_vote_each()` keeps the group's
+largest campus whenever a chart uses such a measure. This goes further than
+`v_institution_rankable`, which only removes the 470 child records.
+
+The first version applied the rule before splitting schools by degree level, and
+the report said 57% where the app said 56%. A group's largest campus could be
+an associate's college, which removed its bachelor's siblings. The rule now runs
+inside each level, with a test for it. Lesson: when two views of one number
+disagree, find out why before choosing one.
+
+**A report that checks its own sentences (D-022).** Numbers in the text come from
+the database at build time. But "completion tracks earnings better than price"
+could stop being true in a new release, so `findings.check()` tests every such
+claim and stops the build, naming the sentence to rewrite.
+
+**Default rate left out (D-023).** 99% of schools show exactly 0%, because federal
+loan payments were paused during the pandemic. The column is accurate, but a
+chart of it would mislead.
+
+**Percentiles for comparing schools (D-024).** Dollars, percentages and head
+counts can't share an axis. Each school's percentile among schools of the same
+degree level can, and the exact values sit in the table below the chart.
+
+**Colour means the kind of college, everywhere (D-025).** Public is blue,
+nonprofit orange and for-profit aqua, whatever is filtered. The three were
+checked for colour-vision deficiency on every pair.
+
+**What the tests cover.** `tests/test_dashboard.py` pins down the data rules
+above. `tests/test_app.py` fires every callback like a browser would, because
+correct charts with wrong wiring still give a broken page. That happened here:
+a callback returned a nested list, and only opening the app showed it.
+
+---
+
+## 10. Second report: community colleges and certificates (Dec 21, 2026)
+
+**Different schools, different questions (D-026).** Reusing the bachelor's
+report with a new filter would have asked about admission rates and SAT scores
+that few of these schools have. This one looks at field of study, transfers, and
+pay against high school graduates.
+
+**Main field means at least half of the awards (D-027).** The file has one column
+per field with its share of a school's awards. At most one field can pass half,
+so no tie-break rule is needed. Schools that pass none are "No single main field",
+which is mostly public colleges.
+
+**Comparing a name with a number (D-028).** Correlation can't take a field name.
+`explained()` computes eta squared: how much of the difference in earnings rank
+goes away once you know a school's group. Price is cut into fifths, so both are
+groups and the two results compare: 50% for field, 4% for price. Public and
+for-profit schools differ in both, so the same test runs inside for-profits
+alone, where field still leads (37% against 19%).
+
+**Averages where parts must add up (D-029).** Everything else uses medians. The
+finish-or-transfer chart uses averages, because the medians of two parts don't
+add up to the median of the whole.
+
+**One read of the JSON, not forty (performance).** Pulling 41 values with
+`data->>'KEY'` took 25 seconds, because PostgreSQL unpacked the whole
+3,379-key document again for each one. `jsonb_to_record` unpacks it once per
+school and brought loading down to about 1.5 seconds.
+
+**Report files.** `page.py` holds the shared page parts, each report is one module,
+and `build_reports.py` builds them all before writing any, so a failed claim
+never leaves half an update.

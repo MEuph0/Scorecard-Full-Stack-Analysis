@@ -26,13 +26,28 @@ Other ways to run it:
 | `bash scripts/export_db.sh` | Dump the database to `exports/scorecard_dump.sql.gz`. |
 | `bash scripts/reset_db.sh` | Dev only: drop all pipeline tables. Asks first. |
 | `python -m pipeline.schema` | Regenerate `sql/schema.sql` from the column config. |
-| `python -m pytest tests` | Run the cleaning tests. |
+| `python -m pytest tests` | Run all tests. No database needed. |
 | `python -m analysis.column_catalog` | Rebuild `docs/column_catalog.csv` (every column, fill and suppression rates). |
 | `python -m analysis.correlations` | Rebuild `docs/correlations.csv` (rank correlations between 24 key measures). |
 
 Settings come from environment variables: `DATABASE_URL`
 (default `postgresql://scorecard:scorecard@localhost:5432/scorecard`) and
 `SCORECARD_DATA_DIR` (default `./data`).
+
+## Charts, report and app
+
+Once the database is loaded:
+
+| Command | What it does |
+|---|---|
+| `bash scripts/run_app.sh` | Start the Dash app at http://127.0.0.1:8050: overview, any two measures against each other, and up to four schools side by side. |
+| `bash scripts/build_report.sh` | Rebuild the two written reports in `docs/report/`: `index.html` (bachelor's colleges) and `two-year.html` (community colleges and certificate programs). Stops if new data contradicts a sentence in them. |
+
+Headline from the Nov 2026 release: public and private nonprofit bachelor's
+colleges have nearly the same median earnings ten years after entry ($58,635 and
+$59,069), while the typical nonprofit costs about $8,700 more a year. Among certificate
+schools, the main field taught accounts for about half of the differences in
+earnings rank, and price for about 4%.
 
 ## How it fits together
 
@@ -41,6 +56,9 @@ collegescorecard.ed.gov/data  ──►  download.py  ──►  clean.py  ─�
    (find newest zip link)        (cache + SHA-256)  (types, PS/NA,   (one transaction,
                                                     quality report)   COPY + upsert)
                          config/columns.toml drives clean.py, schema.py and load.py
+
+PostgreSQL  ──►  dashboard/data.py  ──►  dashboard/charts.py  ──►  build_reports.py  (docs/report/)
+                 (one DataFrame)         (DataFrame in, Figure out)  └──►  app.py  (Dash)
 ```
 
 ## Tables
@@ -101,7 +119,8 @@ sql/schema.sql        generated DDL (read-only reference)
 sql/verify.sql        post-load checks
 scripts/              setup, run, export, reset
 analysis/             column catalog and correlation scripts
-tests/                cleaning tests + a 5-row edge-case fixture
+dashboard/            charts, report and Dash app (metrics.py lists what can be shown)
+tests/                cleaning, chart-rule and app tests + a 5-row edge-case fixture
 docs/DESIGN.md        why each part works the way it does
 data/                 downloads and quality reports (git-ignored)
 ```
