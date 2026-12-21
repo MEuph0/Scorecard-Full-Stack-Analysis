@@ -1,0 +1,28 @@
+[Unit]
+Description=College Scorecard Dash app (gunicorn)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+# "notify": gunicorn tells systemd when it is ready, so a restart command
+# fails visibly if the app can't start.
+Type=notify
+User=scorecard_web
+Group=scorecard_web
+WorkingDirectory=/opt/scorecard
+EnvironmentFile=/opt/scorecard/deploy/server.env
+# 127.0.0.1 means only nginx, on this machine, can reach the app directly.
+# --preload loads the schools once and shares them between both workers.
+ExecStart=/opt/scorecard-venv/bin/gunicorn dashboard.app:server --bind 127.0.0.1:8050 --workers 2 --threads 4 --preload --timeout 60
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=90
+# If someone finds a hole in the app, limit what they can reach: no gaining
+# privileges, and the file system is read-only.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

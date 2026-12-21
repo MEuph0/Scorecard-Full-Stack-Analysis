@@ -420,3 +420,20 @@ school and brought loading down to about 1.5 seconds.
 **Report files.** `page.py` holds the shared page parts, each report is one module,
 and `build_reports.py` builds them all before writing any, so a failed claim
 never leaves half an update.
+
+---
+
+## 11. Running on a server (Dec 21, 2026)
+
+The deployment and its reasons are in [DEPLOY.md](DEPLOY.md) (D-031 to D-038).
+Building it on a clean machine exposed two pipeline problems that a developer's
+computer had hidden:
+
+* **A missing requirement.** pandas needs `openpyxl` to read the data dictionary,
+  and it wasn't in `requirements.txt`. The pipeline is designed to carry on without
+  the dictionary, so it only logged a warning and skipped the full-width table.
+  Lesson: test on a machine that has nothing installed.
+* **Too much memory.** `clean_full()` held the raw table, the typed table and all
+  the JSON text at once, 3.7 GB at its peak. It now writes the JSON in slices and
+  peaks at 1.1 GB. Column types are still decided over the whole file, so the
+  output is identical (checked by hash on the real release, and by a test).

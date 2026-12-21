@@ -49,6 +49,11 @@ $59,069), while the typical nonprofit costs about $8,700 more a year. Among cert
 schools, the main field taught accounts for about half of the differences in
 earnings rank, and price for about 4%.
 
+## Put it online
+
+[docs/DEPLOY.md](docs/DEPLOY.md) is a step-by-step guide to running all of this on
+one AWS Lightsail server with a domain, HTTPS, weekly data refreshes and backups.
+
 ## How it fits together
 
 ```
@@ -120,7 +125,9 @@ sql/verify.sql        post-load checks
 scripts/              setup, run, export, reset
 analysis/             column catalog and correlation scripts
 dashboard/            charts, report and Dash app (metrics.py lists what can be shown)
+deploy/               server setup, HTTPS, updates, backups (see docs/DEPLOY.md)
 tests/                cleaning, chart-rule and app tests + a 5-row edge-case fixture
+docs/DEPLOY.md        how to put it online, and why it is built that way
 docs/DESIGN.md        why each part works the way it does
 data/                 downloads and quality reports (git-ignored)
 ```

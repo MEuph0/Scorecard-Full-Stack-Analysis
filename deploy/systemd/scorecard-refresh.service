@@ -1,0 +1,19 @@
+[Unit]
+Description=Back up the database, load the newest College Scorecard release, restart the app
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=scorecard
+Group=scorecard
+WorkingDirectory=/opt/scorecard
+EnvironmentFile=/opt/scorecard/deploy/server.env
+# Each line runs only if the one before it worked: no backup, no refresh;
+# no successful load, no restart. The old data stays live on any failure.
+ExecStartPre=/bin/bash deploy/backup_db.sh
+ExecStart=/bin/bash scripts/run_pipeline.sh
+# The app reads the schools once at start, so it needs a restart to see new
+# data. "+" runs just this line as root, which restarting a service requires.
+ExecStartPost=+/usr/bin/systemctl restart scorecard-web.service
+TimeoutStartSec=30min
