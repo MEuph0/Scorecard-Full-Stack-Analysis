@@ -1,0 +1,379 @@
+# Column map: which College Scorecard columns we keep, what we call them,
+# which table they go to, and how to type them.
+#
+# WHY A CONFIG FILE (not hard-coded in Python):
+#   The raw file has ~3,300 columns. Which ones matter will change as the
+#   project grows (new charts, new website pages). Keeping the list here means
+#   adding a column is a one-line edit, and the cleaning code never changes.
+#
+# Fields:
+#   source  = column name in the Scorecard CSV (UPPERCASE, as published)
+#   target  = our column name in PostgreSQL (snake_case, readable)
+#   type    = how the cleaner parses it:
+#               id_text  text that looks numeric but must keep leading zeros
+#               text     free text
+#               code     small integer category code (joins to a lookup table)
+#               int      whole number (counts, dollars)
+#               numeric  decimal number (money with cents, coordinates)
+#               rate     decimal number that must be between 0 and 1
+#               bool     0/1 flag -> true/false
+#   table   = institution (who the school is) or metrics (how it performs)
+#   label   = plain-English meaning, also used as the PostgreSQL column comment
+#
+# MERGED columns:
+#   Some measures are split across two source columns that never both have a
+#   value (e.g. public vs private net price). Give `source` as a list and the
+#   cleaner takes the first non-null one.
+
+# ---------------------------------------------------------------- identity
+[[column]]
+source = "UNITID"
+target = "unitid"
+type = "int"
+table = "institution"
+label = "IPEDS unit ID, the federal ID for one campus. Primary key."
+
+[[column]]
+source = "OPEID6"
+target = "opeid6"
+type = "id_text"
+table = "institution"
+label = "6-digit OPE ID. Groups a parent institution with its branch campuses."
+
+[[column]]
+source = "OPEID"
+target = "opeid8"
+type = "id_text"
+table = "institution"
+label = "8-digit OPE ID (Federal Student Aid ID for this campus)."
+
+[[column]]
+source = "INSTNM"
+target = "name"
+type = "text"
+table = "institution"
+label = "Institution name."
+
+[[column]]
+source = "CITY"
+target = "city"
+type = "text"
+table = "institution"
+label = "City."
+
+[[column]]
+source = "STABBR"
+target = "state"
+type = "text"
+table = "institution"
+label = "State or territory postal code."
+
+[[column]]
+source = "ZIP"
+target = "zip"
+type = "id_text"
+table = "institution"
+label = "ZIP code (5-digit or ZIP+4). Text so leading zeros survive."
+
+[[column]]
+source = "INSTURL"
+target = "website"
+type = "text"
+table = "institution"
+label = "Institution homepage URL."
+
+[[column]]
+source = "LATITUDE"
+target = "latitude"
+type = "numeric"
+table = "institution"
+label = "Latitude."
+
+[[column]]
+source = "LONGITUDE"
+target = "longitude"
+type = "numeric"
+table = "institution"
+label = "Longitude."
+
+# ---------------------------------------------------------------- categories
+[[column]]
+source = "CONTROL"
+target = "control_code"
+type = "code"
+table = "institution"
+label = "Ownership: 1 public, 2 private nonprofit, 3 private for-profit."
+
+[[column]]
+source = "PREDDEG"
+target = "predominant_degree_code"
+type = "code"
+table = "institution"
+label = "Predominant degree awarded (0-4)."
+
+[[column]]
+source = "HIGHDEG"
+target = "highest_degree_code"
+type = "code"
+table = "institution"
+label = "Highest degree awarded (0-4)."
+
+[[column]]
+source = "REGION"
+target = "region_code"
+type = "code"
+table = "institution"
+label = "Geographic region (0-9)."
+
+[[column]]
+source = "LOCALE"
+target = "locale_code"
+type = "code"
+table = "institution"
+label = "Urban/suburban/town/rural locale (11-43)."
+
+[[column]]
+source = "CCBASIC"
+target = "carnegie_basic_code"
+type = "code"
+table = "institution"
+label = "Carnegie Classification, basic."
+
+# ---------------------------------------------------------------- flags
+# PBI, ANNHI, AANAPII, HSI and NANTI are still column headers but are 100%
+# "NA" in the Nov 2026 release, so they are left out (decision log D-008).
+[[column]]
+source = "MAIN"
+target = "is_main_campus"
+type = "bool"
+table = "institution"
+label = "Main campus (true) or branch (false)."
+
+[[column]]
+source = "CURROPER"
+target = "is_operating"
+type = "bool"
+table = "institution"
+label = "Currently operating."
+
+[[column]]
+source = "DISTANCEONLY"
+target = "is_distance_only"
+type = "bool"
+table = "institution"
+label = "Offers programs only by distance education."
+
+[[column]]
+source = "HBCU"
+target = "is_hbcu"
+type = "bool"
+table = "institution"
+label = "Historically Black College or University."
+
+[[column]]
+source = "TRIBAL"
+target = "is_tribal"
+type = "bool"
+table = "institution"
+label = "Tribal college or university."
+
+[[column]]
+source = "MENONLY"
+target = "is_men_only"
+type = "bool"
+table = "institution"
+label = "Men-only institution."
+
+[[column]]
+source = "WOMENONLY"
+target = "is_women_only"
+type = "bool"
+table = "institution"
+label = "Women-only institution."
+
+# ---------------------------------------------------------------- admissions
+[[column]]
+source = "ADM_RATE"
+target = "admission_rate"
+type = "rate"
+table = "metrics"
+label = "Admission rate (share of applicants admitted)."
+
+[[column]]
+source = "SAT_AVG"
+target = "sat_avg"
+type = "int"
+table = "metrics"
+label = "Average SAT equivalent score of admitted students."
+
+[[column]]
+source = "ACTCMMID"
+target = "act_mid"
+type = "int"
+table = "metrics"
+label = "Midpoint of ACT cumulative scores."
+
+# ---------------------------------------------------------------- students
+[[column]]
+source = "UGDS"
+target = "undergrad_enrollment"
+type = "int"
+table = "metrics"
+label = "Degree-seeking undergraduate enrollment."
+
+[[column]]
+source = "UGDS_WHITE"
+target = "share_white"
+type = "rate"
+table = "metrics"
+label = "Share of undergraduates who are White."
+
+[[column]]
+source = "UGDS_BLACK"
+target = "share_black"
+type = "rate"
+table = "metrics"
+label = "Share of undergraduates who are Black."
+
+[[column]]
+source = "UGDS_HISP"
+target = "share_hispanic"
+type = "rate"
+table = "metrics"
+label = "Share of undergraduates who are Hispanic."
+
+[[column]]
+source = "UGDS_ASIAN"
+target = "share_asian"
+type = "rate"
+table = "metrics"
+label = "Share of undergraduates who are Asian."
+
+[[column]]
+source = "PCTPELL"
+target = "pell_share"
+type = "rate"
+table = "metrics"
+label = "Share of undergraduates receiving a Pell Grant."
+
+[[column]]
+source = "PCTFLOAN"
+target = "federal_loan_share"
+type = "rate"
+table = "metrics"
+label = "Share of undergraduates receiving a federal loan."
+
+# ---------------------------------------------------------------- cost
+[[column]]
+source = "TUITIONFEE_IN"
+target = "tuition_in_state"
+type = "int"
+table = "metrics"
+label = "In-state tuition and fees (USD)."
+
+[[column]]
+source = "TUITIONFEE_OUT"
+target = "tuition_out_of_state"
+type = "int"
+table = "metrics"
+label = "Out-of-state tuition and fees (USD)."
+
+[[column]]
+source = "COSTT4_A"
+target = "cost_of_attendance"
+type = "int"
+table = "metrics"
+label = "Average cost of attendance, academic-year schools (USD)."
+
+[[column]]
+source = ["NPT4_PUB", "NPT4_PRIV"]
+target = "avg_net_price"
+type = "int"
+table = "metrics"
+label = "Average net price after grants (USD). Merged from public and private columns."
+
+# ---------------------------------------------------------------- outcomes
+[[column]]
+source = "RET_FT4"
+target = "retention_rate_4yr"
+type = "rate"
+table = "metrics"
+label = "First-time full-time retention rate, four-year schools."
+
+[[column]]
+source = "RET_FTL4"
+target = "retention_rate_lt4yr"
+type = "rate"
+table = "metrics"
+label = "First-time full-time retention rate, less-than-four-year schools."
+
+[[column]]
+source = "C150_4"
+target = "completion_rate_4yr"
+type = "rate"
+table = "metrics"
+label = "Completion within 150% of normal time, four-year schools."
+
+[[column]]
+source = "C150_L4"
+target = "completion_rate_lt4yr"
+type = "rate"
+table = "metrics"
+label = "Completion within 150% of normal time, less-than-four-year schools."
+
+[[column]]
+source = "MD_EARN_WNE_P6"
+target = "median_earnings_6yr"
+type = "int"
+table = "metrics"
+label = "Median earnings 6 years after entry, working and not enrolled (USD)."
+
+[[column]]
+source = "MD_EARN_WNE_P10"
+target = "median_earnings_10yr"
+type = "int"
+table = "metrics"
+label = "Median earnings 10 years after entry, working and not enrolled (USD)."
+
+[[column]]
+source = "GRAD_DEBT_MDN"
+target = "median_debt_completers"
+type = "numeric"
+table = "metrics"
+label = "Median federal debt of students who completed (USD)."
+
+[[column]]
+source = "DEBT_MDN"
+target = "median_debt_all"
+type = "numeric"
+table = "metrics"
+label = "Median federal debt of all borrowers, completed or not (USD)."
+
+[[column]]
+source = "CDR3"
+target = "default_rate_3yr"
+type = "rate"
+table = "metrics"
+label = "Three-year cohort federal loan default rate."
+
+# ---------------------------------------------------------------- resources
+[[column]]
+source = "AVGFACSAL"
+target = "avg_faculty_salary_monthly"
+type = "int"
+table = "metrics"
+label = "Average monthly faculty salary (USD)."
+
+[[column]]
+source = "PFTFAC"
+target = "fulltime_faculty_share"
+type = "rate"
+table = "metrics"
+label = "Share of faculty who are full-time."
+
+[[column]]
+source = "INEXPFTE"
+target = "instruction_spend_per_fte"
+type = "int"
+table = "metrics"
+label = "Instructional spending per full-time-equivalent student (USD)."
