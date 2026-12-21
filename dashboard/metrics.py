@@ -51,11 +51,17 @@ _ALL = [
     Metric("sat_avg", "Average SAT", "score"),
     Metric("completion_rate", "Completion rate", "pct",
            note="First-time, full-time students who finish within 150% of normal time."),
+    Metric("transfer_rate", "Transfer rate", "pct",
+           note="First-time, full-time students who moved to another college without finishing. "
+                "Many private schools report 0% because they don't track it."),
     Metric("median_debt_completers", "Median debt at completion", "usd", AID_GROUP,
            note="Federal loans of students who borrowed and finished."),
     Metric("median_earnings_10yr", "Median earnings, 10 years after entry", "usd", AID_GROUP,
            note="Students who received federal aid, working and not enrolled. "
                 "Includes students who did not finish."),
+    Metric("beats_hs_share", "Share out-earning a high school graduate", "pct", AID_GROUP,
+           note="Former students earning more than the typical high school graduate aged 25 to 34, "
+                "10 years after entry."),
     Metric("pell_share", "Share of students with a Pell Grant", "pct",
            note="A common stand-in for the share of lower-income students."),
     Metric("undergrad_enrollment", "Undergraduate enrollment", "count"),

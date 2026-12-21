@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import pandas as pd
 
-from dashboard.charts import correlation_table, debt_burden_table
+from dashboard.charts import (correlation_table, debt_burden_table, field_group, field_table,
+                              finish_or_transfer_table, low_payoff_table)
 from dashboard.data import CONTROLS, median_of, one_vote_each
 
 
@@ -31,7 +32,7 @@ def partial_corr(df: pd.DataFrame, x: str, y: str, given: str) -> float:
     return float(top / ((1 - r.loc[x, given] ** 2) * (1 - r.loc[y, given] ** 2)) ** 0.5)
 
 
-def compute(schools: pd.DataFrame) -> dict:
+def compute_bachelors(schools: pd.DataFrame) -> dict:
     """All the numbers the report quotes, from the full set of schools."""
     ba = schools[schools["predominant_degree"] == "Bachelor's"]
     rho = correlation_table(ba)
@@ -62,7 +63,7 @@ def compute(schools: pd.DataFrame) -> dict:
     )
 
 
-def check(f: dict) -> None:
+def check_bachelors(f: dict) -> None:
     """Stop the build if any written claim stopped being true."""
     pub, non, fp = (f["medians"][c] for c in CONTROLS)
     price, earn = "avg_net_price", "median_earnings_10yr"
@@ -88,7 +89,97 @@ def check(f: dict) -> None:
             and f["burden_all"].idxmax() == ("Bachelor's", "Private for-profit")
             and f["burden_all"]["Certificate"].max() < f["burden_all"]["Bachelor's"].min(),
     }
+    _require(claims, "dashboard/report_bachelors.py")
+
+
+def _require(claims: dict[str, bool], where: str) -> None:
     broken = [text for text, holds in claims.items() if not holds]
     if broken:
-        raise ClaimError("Rewrite these claims in dashboard/report.py, the data no longer "
+        raise ClaimError(f"Rewrite these claims in {where}, the data no longer "
                          "supports them:\n- " + "\n- ".join(broken))
+
+
+def explained(df: pd.DataFrame, group: pd.Series, y: str) -> float:
+    """Share of the differences in rank of y that a grouping accounts for (0-1).
+
+    This is eta squared: 0 means the groups are alike, 1 means a school's group
+    tells you its exact rank. It works for names (fields) as well as for
+    numbers cut into bands (price), which is what makes the two comparable.
+    """
+    rank = df[y].rank()
+    return float(((rank.groupby(group).transform("mean") - rank.mean()) ** 2).sum()
+                 / ((rank - rank.mean()) ** 2).sum())
+
+
+def compute_two_year(schools: pd.DataFrame) -> dict:
+    """All the numbers the community college and certificate report quotes."""
+    earn, price = "median_earnings_10yr", "avg_net_price"
+    both = schools[schools["predominant_degree"].isin(["Associate's", "Certificate"])]
+    assoc = both[both["predominant_degree"] == "Associate's"]
+    cert = both[both["predominant_degree"] == "Certificate"]
+    priced = one_vote_each(cert, price, earn)
+    fifth = pd.qcut(priced[price], 5, labels=False)
+    groups = priced["main_field"].map(field_group)
+    fp = (priced["control"] == "Private for-profit").to_numpy()
+    fp_fifth = pd.qcut(priced.loc[fp, price], 5, labels=False)
+    health = cert[cert["main_field"] == "Health"]
+    keys = [price, "median_debt_completers", "completion_rate", earn]
+    return dict(
+        release=pd.to_datetime(schools["release_date"].max()),
+        n_schools=len(both), n_assoc=len(assoc), n_cert=len(cert),
+        medians={c: {k: median_of(assoc[assoc["control"] == c], k)[0] for k in keys} for c in CONTROLS},
+        fields=field_table(cert).set_index("main_field")["earnings"],
+        field_counts=field_table(cert).set_index("main_field")["schools"],
+        price_fifths=by_fifth(cert, price).tolist(),
+        by_field=explained(priced, groups, earn), by_price=explained(priced, fifth, earn),
+        by_field_fp=explained(priced[fp], groups[fp], earn),
+        by_price_fp=explained(priced[fp], fp_fifth, earn),
+        health={c: median_of(health[health["control"] == c], earn)[0] for c in CONTROLS},
+        moves=finish_or_transfer_table(assoc),
+        rho_completion=correlation_table(cert).loc["completion_rate", earn],
+        rho_completion_assoc=correlation_table(assoc).loc["completion_rate", earn],
+        low=low_payoff_table(both).set_index(["predominant_degree", "control"])["low"],
+        burden=debt_burden_table(both).set_index(["predominant_degree", "control"])["burden"],
+        n_earnings_hidden=int(both["suppressed_fields"].map(lambda f: earn in (f or [])).sum()),
+        n_np_assoc=int((assoc["control"] == "Private nonprofit").sum()),
+        n_np_health=int(((assoc["control"] == "Private nonprofit") & (assoc["main_field"] == "Health")).sum()),
+        n_public_cert=int((cert["control"] == "Public").sum()),
+    )
+
+
+def burden_near_quarter(burden: pd.Series) -> bool:
+    return bool(burden["Certificate"].between(0.2, 0.3).all()
+                and burden.idxmax() == ("Associate's", "Private for-profit"))
+
+
+def check_two_year(f: dict) -> None:
+    pub, non, fp = (f["medians"][c] for c in CONTROLS)
+    price, earn = "avg_net_price", "median_earnings_10yr"
+    fifths, fields, low = f["price_fifths"], f["fields"], f["low"]
+    beauty = "Beauty, personal care and cooking"
+    _require({
+        "Field accounts for about half of the earnings differences, price for almost none":
+            0.45 < f["by_field"] < 0.55 and f["by_price"] < 0.08,
+        "Field still beats price among for-profit schools alone":
+            f["by_field_fp"] > 1.5 * f["by_price_fp"],
+        "Repair and mechanics schools earn the most, beauty and cooking schools the least":
+            fields.idxmax() == "Repair and mechanics" and fields.idxmin() == beauty,
+        "The most expensive fifth of certificate schools earns no more than the cheapest":
+            fifths[-1] <= fifths[0],
+        "Nonprofit health schools earn most and for-profit ones least":
+            f["health"]["Private nonprofit"] > f["health"]["Public"] > f["health"]["Private for-profit"],
+        "For-profit associate's colleges cost over three times as much as public ones":
+            fp[price] > 3 * pub[price],
+        "Their former students earn slightly less (within 10%)": 0.9 < fp[earn] / pub[earn] < 1,
+        "Their debt is higher": fp["median_debt_completers"] > 1.3 * pub["median_debt_completers"],
+        "About half of public associate's students finish or transfer":
+            0.45 < f["moves"].loc["Public", ["finished", "transferred"]].sum() < 0.55,
+        "Most for-profit colleges report no transfers": f["moves"].loc["Private for-profit", "no_transfers"] > 0.5,
+        "Completion says little about earnings here":
+            abs(f["rho_completion"]) < 0.25 and abs(f["rho_completion_assoc"]) < 0.25,
+        "Certificate debt is about a quarter of a year's pay everywhere, for-profit associate's debt higher":
+            burden_near_quarter(f["burden"]),
+        "At most for-profit certificate schools, most earn less than a high school graduate":
+            low[("Certificate", "Private for-profit")] > 0.5
+            and low.drop(("Certificate", "Private for-profit")).max() < 0.25,
+    }, "dashboard/report_two_year.py")

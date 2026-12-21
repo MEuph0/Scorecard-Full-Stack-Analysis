@@ -386,3 +386,37 @@ checked for colour-vision deficiency on every pair.
 above. `tests/test_app.py` fires every callback like a browser would, because
 correct charts with wrong wiring still give a broken page. That happened here:
 a callback returned a nested list, and only opening the app showed it.
+
+---
+
+## 10. Second report: community colleges and certificates (Dec 21, 2026)
+
+**Different schools, different questions (D-026).** Reusing the bachelor's
+report with a new filter would have asked about admission rates and SAT scores
+that few of these schools have. This one looks at field of study, transfers, and
+pay against high school graduates.
+
+**Main field means at least half of the awards (D-027).** The file has one column
+per field with its share of a school's awards. At most one field can pass half,
+so no tie-break rule is needed. Schools that pass none are "No single main field",
+which is mostly public colleges.
+
+**Comparing a name with a number (D-028).** Correlation can't take a field name.
+`explained()` computes eta squared: how much of the difference in earnings rank
+goes away once you know a school's group. Price is cut into fifths, so both are
+groups and the two results compare: 50% for field, 4% for price. Public and
+for-profit schools differ in both, so the same test runs inside for-profits
+alone, where field still leads (37% against 19%).
+
+**Averages where parts must add up (D-029).** Everything else uses medians. The
+finish-or-transfer chart uses averages, because the medians of two parts don't
+add up to the median of the whole.
+
+**One read of the JSON, not forty (performance).** Pulling 41 values with
+`data->>'KEY'` took 25 seconds, because PostgreSQL unpacked the whole
+3,379-key document again for each one. `jsonb_to_record` unpacks it once per
+school and brought loading down to about 1.5 seconds.
+
+**Report files.** `page.py` holds the shared page parts, each report is one module,
+and `build_reports.py` builds them all before writing any, so a failed claim
+never leaves half an update.

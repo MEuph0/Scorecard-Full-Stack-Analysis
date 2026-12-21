@@ -14,9 +14,10 @@ from dashboard.metrics import METRICS
 def make(rows):
     base = {k: None for k in ["admission_rate", "sat_avg", "undergrad_enrollment", "pell_share",
                               "avg_net_price", "cost_of_attendance", "completion_rate_4yr",
-                              "completion_rate_lt4yr", "median_debt_completers", "median_earnings_10yr"]}
+                              "completion_rate_lt4yr", "median_debt_completers", "median_earnings_10yr",
+                              "TRANS_4", "TRANS_L4", "GT_THRESHOLD_P10", "PCIP12", "PCIP51"]}
     base |= dict(city="X", state="PA", control="Public", predominant_degree="Bachelor's",
-                 suppressed_fields=[], release_date="2026-11-02")
+                 suppressed_fields=[], threshold_hidden=False, release_date="2026-11-02")
     return tidy(pd.DataFrame([base | dict(unitid=i, opeid6=str(i), name=f"School {i}") | r
                               for i, r in enumerate(rows)]))
 
@@ -111,6 +112,31 @@ def good_findings():
 
 
 def test_report_stops_when_a_claim_is_no_longer_true():
-    findings.check(good_findings())
+    findings.check_bachelors(good_findings())
     with pytest.raises(findings.ClaimError, match="Completion tracks earnings"):
-        findings.check(good_findings() | dict(rho_completion=0.3))
+        findings.check_bachelors(good_findings() | dict(rho_completion=0.3))
+
+
+def test_main_field_needs_half_of_the_awards():
+    df = make([dict(PCIP12=1.0), dict(PCIP12=0.4, PCIP51=0.6), dict(PCIP12=0.45, PCIP51=0.4), {}])
+    assert df["main_field"].tolist() == ["Beauty, personal care and cooking", "Health",
+                                         "No single main field", "No single main field"]
+
+
+def test_explained_is_one_for_perfect_groups_and_zero_for_equal_ones():
+    df = make([dict(median_earnings_10yr=v) for v in (1, 1, 5, 5)])
+    explained = lambda g: findings.explained(df, pd.Series(g, index=df.index), "median_earnings_10yr")
+    assert explained(["a", "a", "b", "b"]) == pytest.approx(1)
+    assert explained(["a", "b", "a", "b"]) == pytest.approx(0)
+
+
+def test_hidden_threshold_is_reported_as_hidden():
+    df = make([dict(threshold_hidden=True), {}])
+    assert missing_reason(df.iloc[0], "beats_hs_share") == "Hidden for privacy"
+    assert missing_reason(df.iloc[1], "beats_hs_share") == "Not reported"
+
+
+def test_finish_and_transfer_shares_are_averages_that_add_up():
+    df = make([dict(completion_rate_lt4yr=0.2 + 0.05 * (i % 4), TRANS_L4=0.1) for i in range(12)])
+    row = charts.finish_or_transfer_table(df).loc["Public"]
+    assert row["finished"] == pytest.approx(0.275) and row["transferred"] == pytest.approx(0.1)

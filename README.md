@@ -41,11 +41,13 @@ Once the database is loaded:
 | Command | What it does |
 |---|---|
 | `bash scripts/run_app.sh` | Start the Dash app at http://127.0.0.1:8050: overview, any two measures against each other, and up to four schools side by side. |
-| `bash scripts/build_report.sh` | Rebuild `docs/report/index.html`, a written report with interactive Plotly charts. Stops if new data contradicts a sentence in it. |
+| `bash scripts/build_report.sh` | Rebuild the two written reports in `docs/report/`: `index.html` (bachelor's colleges) and `two-year.html` (community colleges and certificate programs). Stops if new data contradicts a sentence in them. |
 
 Headline from the Nov 2026 release: public and private nonprofit bachelor's
 colleges have nearly the same median earnings ten years after entry ($58,635 and
-$59,069), while the typical nonprofit costs about $8,700 more a year.
+$59,069), while the typical nonprofit costs about $8,700 more a year. Among certificate
+schools, the main field taught accounts for about half of the differences in
+earnings rank, and price for about 4%.
 
 ## How it fits together
 
@@ -55,7 +57,7 @@ collegescorecard.ed.gov/data  ──►  download.py  ──►  clean.py  ─�
                                                     quality report)   COPY + upsert)
                          config/columns.toml drives clean.py, schema.py and load.py
 
-PostgreSQL  ──►  dashboard/data.py  ──►  dashboard/charts.py  ──►  report.py  (docs/report/index.html)
+PostgreSQL  ──►  dashboard/data.py  ──►  dashboard/charts.py  ──►  build_reports.py  (docs/report/)
                  (one DataFrame)         (DataFrame in, Figure out)  └──►  app.py  (Dash)
 ```
 

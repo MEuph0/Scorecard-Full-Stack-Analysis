@@ -12,7 +12,7 @@ import plotly.graph_objects as go
 from dashboard.data import CONTROLS, DEGREES, median_of, one_vote_each
 from dashboard.metrics import METRICS
 from dashboard.theme import (CONTROL_COLORS, DIVERGING, INK, MUTED, SCHOOL_STYLES,
-                             SINGLE, SURFACE, TEMPLATE)
+                             FIELD_COLORS, SINGLE, SURFACE, TEMPLATE, TRADES)
 
 SECTOR_METRICS = ["avg_net_price", "median_debt_completers",
                   "completion_rate", "median_earnings_10yr"]
@@ -66,7 +66,15 @@ def sector_bars(df: pd.DataFrame, key: str) -> go.Figure:
     return _finish(fig, SECTOR_HEIGHT, margin=dict(l=70, r=10, t=4, b=4))
 
 
-def metric_scatter(df: pd.DataFrame, x: str, y: str, trend: bool = True) -> go.Figure:
+def field_group(field: str) -> str:
+    """Fold 38 fields into the four groups a scatter plot can show clearly."""
+    if field in TRADES:
+        return "Trades and transport"
+    return field if field in FIELD_COLORS else "Mixed or other"
+
+
+def metric_scatter(df: pd.DataFrame, x: str, y: str, trend: bool = True,
+                   group: str = "control", colors: dict[str, str] = CONTROL_COLORS) -> go.Figure:
     """One dot per school, plus a line through the median of each tenth.
 
     The line is medians by decile, not a fitted straight line. It assumes no
@@ -81,13 +89,13 @@ def metric_scatter(df: pd.DataFrame, x: str, y: str, trend: bool = True) -> go.F
     fig = go.Figure()
     # SVG dots are crisp; past a few thousand, WebGL keeps the page responsive.
     scatter = go.Scattergl if len(pts) > 2500 else go.Scatter
-    for control in CONTROLS:
-        part = pts[pts["control"] == control]
+    for name, color in colors.items():
+        part = pts[pts[group] == name]
         if part.empty:
             continue
         fig.add_trace(scatter(
-            x=part[x], y=part[y], mode="markers", name=f"{control} ({len(part):,})",
-            marker=dict(size=8, color=CONTROL_COLORS[control], opacity=0.6,
+            x=part[x], y=part[y], mode="markers", name=f"{name} ({len(part):,})",
+            marker=dict(size=8, color=color, opacity=0.6,
                         line=dict(width=0.5, color=SURFACE)),
             customdata=part[["name", "state"]].to_numpy(),
             hovertemplate="<b>%{customdata[0]}</b>, %{customdata[1]}"
@@ -140,26 +148,102 @@ def debt_burden_table(df: pd.DataFrame) -> pd.DataFrame:
     return out[out["schools"] >= MIN_GROUP].reset_index(drop=True)
 
 
+def low_payoff_table(df: pd.DataFrame) -> pd.DataFrame:
+    """Share of schools where most former students earn less than a high school graduate."""
+    pts = pd.concat([one_vote_each(part, "beats_hs_share")
+                     for _, part in df.groupby("predominant_degree")] or [df.iloc[0:0]])
+    pts = pts.assign(low=(pts["beats_hs_share"] < 0.5).astype(float))
+    out = (pts.groupby(["predominant_degree", "control"], as_index=False)
+              .agg(low=("low", "mean"), schools=("low", "size")))
+    return out[out["schools"] >= MIN_GROUP].reset_index(drop=True)
+
+
+def low_payoff(df: pd.DataFrame) -> go.Figure:
+    return _level_bars(low_payoff_table(df), "low", "of schools", "share of")
+
+
 def debt_burden(df: pd.DataFrame) -> go.Figure:
     """Debt as a share of one year's earnings, by degree level and control."""
-    table = debt_burden_table(df)
+    return _level_bars(debt_burden_table(df), "burden", "of a year's earnings", "median of")
+
+
+def _level_bars(table: pd.DataFrame, column: str, unit: str, basis: str) -> go.Figure:
+    """A percentage for each kind of college, grouped by degree level."""
     if table.empty:
-        return _empty(380, "Too few schools match to show a reliable median.")
+        return _empty(380, "Too few schools match to show a reliable number.")
     fig = go.Figure()
     levels = [d for d in DEGREES if d in set(table["predominant_degree"])]
     for control in CONTROLS:
         part = table[table["control"] == control].set_index("predominant_degree").reindex(levels)
-        if part["burden"].isna().all():
+        if part[column].isna().all():
             continue
-        fig.add_bar(y=levels, x=part["burden"], name=control, orientation="h",
+        fig.add_bar(y=levels, x=part[column], name=control, orientation="h",
                     marker_color=CONTROL_COLORS[control], customdata=part["schools"],
-                    text=["" if pd.isna(v) else f"{v:.0%}" for v in part["burden"]],
+                    text=["" if pd.isna(v) else f"{v:.0%}" for v in part[column]],
                     textposition="outside", textfont=dict(color=INK), cliponaxis=False,
-                    hovertemplate=f"<b>%{{x:.0%}}</b> of a year's earnings<br>{control}, %{{y}}"
-                                  "<br>median of %{customdata:,} schools<extra></extra>")
-    fig.update_xaxes(visible=False, range=[0, table["burden"].max() * 1.12])
+                    hovertemplate=f"<b>%{{x:.0%}}</b> {unit}<br>{control}, %{{y}}"
+                                  f"<br>{basis} %{{customdata:,}} schools<extra></extra>")
+    fig.update_xaxes(visible=False, range=[0, table[column].max() * 1.12])
     fig.update_yaxes(autorange="reversed", showgrid=False)
     return _finish(fig, 110 + 90 * len(levels), bargap=0.3, bargroupgap=0.12)
+
+
+def field_table(df: pd.DataFrame) -> pd.DataFrame:
+    """Median earnings by the field a school mainly teaches, best paid first."""
+    pts = one_vote_each(df, "median_earnings_10yr")
+    out = (pts.groupby("main_field", as_index=False)
+              .agg(earnings=("median_earnings_10yr", "median"), schools=("unitid", "size")))
+    out = out[out["schools"] >= MIN_GROUP]
+    return out.sort_values("earnings", ascending=False, ignore_index=True)
+
+
+def field_bars(df: pd.DataFrame) -> go.Figure:
+    table = field_table(df)
+    if table.empty:
+        return _empty(300)
+    fig = go.Figure(go.Bar(
+        y=table["main_field"], x=table["earnings"], orientation="h", customdata=table["schools"],
+        marker_color=[FIELD_COLORS[field_group(f)] for f in table["main_field"]],
+        text=[f"${v:,.0f}" for v in table["earnings"]], textposition="outside",
+        textfont=dict(color=INK), cliponaxis=False,
+        hovertemplate="<b>%{x:$,.0f}</b><br>%{y}<br>median of %{customdata:,} schools<extra></extra>"))
+    fig.update_xaxes(visible=False, range=[0, table["earnings"].max() * 1.45])
+    fig.update_yaxes(autorange="reversed", showgrid=False)
+    return _finish(fig, 44 * len(table) + 20, margin=dict(t=6, b=6))
+
+
+def finish_or_transfer_table(df: pd.DataFrame) -> pd.DataFrame:
+    """Average share who finished, and who transferred without finishing.
+
+    Averages here, not medians, because averages of two parts add up to the
+    average of the whole. Medians do not, so stacked medians would be wrong.
+    """
+    pts = one_vote_each(df, "completion_rate", "transfer_rate")
+    out = (pts.groupby("control").agg(finished=("completion_rate", "mean"),
+                                      transferred=("transfer_rate", "mean"),
+                                      schools=("unitid", "size"),
+                                      no_transfers=("transfer_rate", lambda v: (v == 0).mean())))
+    out = out[out["schools"] >= MIN_GROUP]
+    return out.reindex([c for c in CONTROLS if c in out.index])
+
+
+def finish_or_transfer(df: pd.DataFrame) -> go.Figure:
+    table = finish_or_transfer_table(df)
+    if table.empty:
+        return _empty(220)
+    fig = go.Figure()
+    for column, name, color, ink in (("finished", "Finished", "#1757ac", "#ffffff"),
+                                     ("transferred", "Transferred first", "#84b9f3", INK)):
+        fig.add_bar(y=[_short(c) for c in table.index], x=table[column], name=name, orientation="h",
+                    marker=dict(color=color, line=dict(color=SURFACE, width=2)),
+                    text=[f"{v:.0%}" for v in table[column]], textposition="inside",
+                    insidetextanchor="middle", textangle=0, textfont=dict(color=ink),
+                    hovertemplate=f"<b>%{{x:.0%}}</b> {name.lower()}<br>%{{y}}, average<extra></extra>")
+    fig.update_xaxes(visible=False, range=[0, 1])
+    fig.update_yaxes(autorange="reversed", showgrid=False)
+    # A label too wide for its segment is hidden, not shrunk until it's unreadable.
+    return _finish(fig, 210, barmode="stack", margin=dict(b=10), legend=dict(traceorder="normal"),
+                   uniformtext=dict(minsize=11, mode="hide"))
 
 
 def correlation_table(df: pd.DataFrame) -> pd.DataFrame:

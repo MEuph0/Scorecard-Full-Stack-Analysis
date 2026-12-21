@@ -18,6 +18,11 @@ CONTROL_COLORS = {
 # For comparing named schools: colour AND shape, so neither carries it alone.
 SCHOOL_STYLES = [("#257de0", "circle"), ("#f47230", "diamond"),
                  ("#00b894", "square"), ("#6a4ce2", "triangle-up")]
+# Fields of study use other hues than the kinds of college, so a colour never
+# means two things. Checked for every pair like the ones above; grey is "the rest".
+FIELD_COLORS = {"Beauty, personal care and cooking": "#ee7fac", "Health": "#6a4ce2",
+                "Trades and transport": "#008a17", "Mixed or other": "#b5b5b5"}
+TRADES = ["Construction trades", "Repair and mechanics", "Transportation"]
 SINGLE = "#257de0"
 DIVERGING = [[0, "#ec4647"], [0.5, "#efefef"], [1, "#257de0"]]
 
