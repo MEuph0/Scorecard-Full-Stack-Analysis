@@ -123,3 +123,12 @@ def test_full_width_typing_uses_dictionary_types():
     assert rows[166027]["ZIP"] == "02138"  # text keeps leading zero
     assert rows[499999]["MD_EARN_WNE_P6"] is None  # PS -> null in JSON...
     assert "MD_EARN_WNE_P6" in full.suppressed[2]  # ...and listed as suppressed
+
+
+def test_full_width_output_does_not_depend_on_slice_size(monkeypatch):
+    """Slicing saves memory. It must not change how a column is typed in some rows."""
+    import pipeline.clean as c
+    types = {"UNITID": "integer", "ADM_RATE": "float", "ZIP": "string", "MD_EARN_WNE_P6": "integer"}
+    whole = c.clean_full(FIXTURE, types.get)
+    monkeypatch.setattr(c, "JSON_SLICE_ROWS", 1)
+    assert c.clean_full(FIXTURE, types.get).json_rows == whole.json_rows

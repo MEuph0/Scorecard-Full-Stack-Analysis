@@ -255,6 +255,9 @@ class FullResult:
     invalid_cells: int
 
 
+JSON_SLICE_ROWS = 500
+
+
 def clean_full(csv_path: Path, type_of) -> FullResult:
     """Type every column using the data dictionary and pack each row as JSON.
 
@@ -262,6 +265,10 @@ def clean_full(csv_path: Path, type_of) -> FullResult:
     "float", "string", ...) or None for a column the dictionary doesn't list
     (those stay text). Vectorised per column, so the ~21 million cells take
     seconds rather than minutes.
+
+    Memory: the finished JSON is several hundred MB of text, so it is written
+    in slices of rows, and the raw table is released before that starts. Doing
+    it all at once ran a 2 GB server out of memory.
     """
     raw = pd.read_csv(csv_path, dtype=str, keep_default_na=False,
                       encoding="utf-8-sig", low_memory=False)
@@ -279,14 +286,21 @@ def clean_full(csv_path: Path, type_of) -> FullResult:
         else:
             typed[col] = values
         sup_masks[col] = sup
-    frame = pd.DataFrame(typed)
-    json_text = frame.to_json(orient="records", lines=True, double_precision=10)
-    sup = pd.DataFrame(sup_masks).to_numpy(dtype=bool)
     names = raw.columns.to_numpy()
+    unitids = pd.to_numeric(raw["UNITID"]).astype("int64")
+    del raw
+    frame = pd.DataFrame(typed)
+    del typed
+    # Types are settled per column above, so slicing cannot change the output.
+    json_rows: list[str] = []
+    for start in range(0, len(frame), JSON_SLICE_ROWS):
+        part = frame.iloc[start:start + JSON_SLICE_ROWS]
+        json_rows += part.to_json(orient="records", lines=True, double_precision=10).splitlines()
+    sup = pd.DataFrame(sup_masks).to_numpy(dtype=bool)
     return FullResult(
-        unitids=pd.to_numeric(raw["UNITID"]).astype("int64"),
-        json_rows=json_text.splitlines(),
+        unitids=unitids,
+        json_rows=json_rows,
         suppressed=[names[row].tolist() for row in sup],
-        columns=len(raw.columns),
+        columns=len(names),
         invalid_cells=invalid,
     )
