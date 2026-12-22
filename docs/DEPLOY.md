@@ -31,8 +31,24 @@ protection, then click the link in the verification email.
 
 *Why in Lightsail:* it registers through Route 53 at the same price, and also
 [creates the free DNS zone and connects it](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-domain-registration.html).
-If your ending isn't offered there, register it in Route 53, then choose
-**Create DNS zone → Use a domain that is registered with Amazon Route 53**.
+
+**If Lightsail rejects the ending** (it did for .dev, with "Domain name must use
+a valid generic top-level domain"), use Route 53 and connect it yourself:
+
+1. In the [Route 53 console](https://console.aws.amazon.com/route53/), choose
+   **Registered domains → Register domains**. Search for the name, check out with
+   automatic renewal and privacy protection on, then click the link in the
+   verification email. **Requests** shows the progress.
+2. In Lightsail, choose **Domains & DNS → Create DNS zone → Use a domain that is
+   registered with Amazon Route 53**. Note the four name servers it lists.
+3. In Route 53, open the domain under **Registered domains** and replace its name
+   servers with those four. This can take several hours to spread.
+4. In Route 53, choose **Hosted zones** and delete the zone with your domain's
+   name. Route 53 made it automatically and charges $0.50 a month for it. Deleted
+   within 12 hours of registering, it is free. Do this only after step 3.
+
+*Why step 3 matters:* name servers tell the internet whose lookup table to read.
+Until they are changed, records added in Lightsail are ignored.
 
 ### 2. Create the server
 
